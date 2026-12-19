@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: digital-lottery
+    runtime: node
+    region: singapore
+    plan: starter
+    buildCommand: echo ok
+    startCommand: node server.js
+    healthCheckPath: /
+    envVars:
+      - key: DATA_DIR
+        value: /var/data
+      - key: ADMIN_PASSWORD
+        sync: false
+    disk:
+      name: lottery-data
+      mountPath: /var/data
+      sizeGB: 1

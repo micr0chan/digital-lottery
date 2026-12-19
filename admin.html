@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>デジタル抽選会｜管理者</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; background:#e8e8e8; font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif; color:#222; }
+  .wrap { max-width:760px; margin:0 auto; padding:16px 12px 40px; }
+  .card { background:#fff; border-radius:10px; padding:18px 16px; box-shadow:0 1px 4px rgba(0,0,0,.15); margin-bottom:16px; }
+  h1 { font-size:20px; margin:0 0 12px; }
+  h2 { font-size:16px; margin:0 0 10px; }
+  input[type=password] { font-size:16px; padding:10px; width:100%; border:1px solid #bbb; border-radius:6px; margin-bottom:10px; }
+  button { font-size:15px; font-weight:bold; border-radius:6px; padding:9px 18px; cursor:pointer; border:1px solid #bbb; background:#fff; }
+  button.primary { background:#0e9594; color:#fff; border-color:#0b7473; }
+  button.danger { background:#e60012; color:#fff; border-color:#b00010; }
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  th, td { border:1px solid #ddd; padding:7px 8px; text-align:left; vertical-align:top; }
+  th { background:#f5f5f5; }
+  .hidden { display:none !important; }
+  .err { color:#e60012; font-size:14px; min-height:1.2em; }
+  .scroll { overflow-x:auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="card" id="loginCard">
+    <h1>管理者ログイン</h1>
+    <input type="password" id="password" placeholder="合言葉" autocomplete="current-password">
+    <div class="err" id="loginErr"></div>
+    <button class="primary" id="loginBtn">ログイン</button>
+    <p><a href="/">参加者画面へ</a></p>
+  </div>
+
+  <div id="adminMain" class="hidden">
+    <div class="card">
+      <h1>景品の残り本数</h1>
+      <table>
+        <thead><tr><th>賞</th><th>総本数</th><th>残り</th><th>抽選済み</th></tr></thead>
+        <tbody id="prizeRows"></tbody>
+      </table>
+      <p id="totals" style="font-weight:bold;"></p>
+      <button id="refreshBtn">更新</button>
+      <button id="logoutBtn">ログアウト</button>
+    </div>
+
+    <div class="card">
+      <h2>リセット</h2>
+      <p>プールを全2,000本に再生成し、抽選履歴をすべて消します。</p>
+      <button class="danger" id="resetBtn">リセットする</button>
+    </div>
+
+    <div class="card">
+      <h2>合言葉の変更</h2>
+      <input type="password" id="currentPassword" placeholder="現在の合言葉">
+      <input type="password" id="newPassword" placeholder="新しい合言葉（4文字以上）">
+      <div class="err" id="pwErr"></div>
+      <button class="primary" id="pwBtn">変更する</button>
+    </div>
+
+    <div class="card">
+      <h2>抽選履歴</h2>
+      <div class="scroll">
+      <table>
+        <thead><tr><th>日時</th><th>賞</th><th>クーポンコード</th><th>アンケート回答</th></tr></thead>
+        <tbody id="drawRows"></tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  return { status: r.status, data: await r.json().catch(() => ({})) };
+}
+async function loadState() {
+  const { status, data } = await api('/api/admin/state');
+  if (status !== 200) { $('loginCard').classList.remove('hidden'); $('adminMain').classList.add('hidden'); return; }
+  $('loginCard').classList.add('hidden');
+  $('adminMain').classList.remove('hidden');
+  $('prizeRows').innerHTML = data.prizes.map(p =>
+    '<tr><td>' + p.grade + '</td><td>' + p.total + '</td><td>' + p.remaining + '</td><td>' + p.drawn + '</td></tr>').join('');
+  $('totals').textContent = '残り合計 ' + data.totalRemaining + ' 本 ／ 抽選済み ' + data.totalDraws + ' 件';
+  const qmap = Object.fromEntries(data.questions.map(q => [q.id, q.question]));
+  $('drawRows').innerHTML = data.draws.map(d =>
+    '<tr><td>' + new Date(d.at).toLocaleString('ja-JP') + '</td><td>' + d.grade + '</td><td>' + d.couponCode + '</td><td>' +
+    Object.entries(d.answers).map(([k, v]) => qmap[k] + '：' + v).join('<br>') + '</td></tr>').join('') || '<tr><td colspan="4">まだ抽選がありません</td></tr>';
+}
+$('loginBtn').onclick = async () => {
+  const { status, data } = await api('/api/admin/login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ password: $('password').value }) });
+  if (status !== 200) { $('loginErr').textContent = data.error || 'ログインできませんでした'; return; }
+  $('loginErr').textContent = '';
+  loadState();
+};
+$('password').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn').click(); });
+$('refreshBtn').onclick = loadState;
+$('logoutBtn').onclick = async () => { await api('/api/admin/logout', { method:'POST' }); location.reload(); };
+$('resetBtn').onclick = async () => {
+  if (!confirm('本当にリセットしますか？プールが全2,000本に戻り、抽選履歴はすべて消えます。')) return;
+  const { status } = await api('/api/admin/reset', { method:'POST' });
+  if (status === 200) { alert('リセットしました'); loadState(); } else alert('リセットできませんでした');
+};
+$('pwBtn').onclick = async () => {
+  const { status, data } = await api('/api/admin/password', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ currentPassword: $('currentPassword').value, newPassword: $('newPassword').value }) });
+  if (status !== 200) { $('pwErr').textContent = data.error || '変更できませんでした'; return; }
+  $('pwErr').textContent = '';
+  $('currentPassword').value = ''; $('newPassword').value = '';
+  alert('合言葉を変更しました');
+};
+loadState();
+</script>
+</body>
+</html>

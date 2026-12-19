@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>スマホde抽選｜アンケート</title>
+<style>
+* { box-sizing: border-box;}
+body { margin:0; background:#e8e8e8; font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif; color:#222;}
+.wrap { max-width:520px; margin:0 auto; padding:16px 12px 40px;}
+.card { background:#fff; border-radius:10px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,.15);}
+.band { padding:12px 16px; font-weight:bold; font-size:18px;}
+.band-yellow { background:#f5c518; color:#000;}
+.band-teal { background:#0e9594; color:#fff;}
+.body { padding:18px 16px;}
+.foot { background:#f0f0f0; padding:12px 16px; display:flex; justify-content:space-between; gap:12px;}
+button { font-size:16px; font-weight:bold; border-radius:6px; padding:10px 22px; cursor:pointer; border:1px solid #bbb; background:#fff; color:#000;}
+button.next-yellow { background:#f5c518; border-color:#d9ad0f;}
+button.next-teal { background:#0e9594; border-color:#0b7473; color:#fff;}
+button:disabled { opacity:.45; cursor:default;}
+.opt { display:flex; align-items:center; gap:10px; border:1px solid #ccc; border-radius:6px; padding:12px; margin:0 0 10px; cursor:pointer; font-weight:bold; background:#fff; width:100%; text-align:left; font-size:16px;}
+.opt.selected { border-color:#f5c518; background:#fffbe6; outline:2px solid #f5c518;}
+.opt input { width:18px; height:18px;}
+.confirm-row { margin:0 0 14px; font-size:16px;}
+.confirm-row.q { font-weight:bold;}
+.hidden { display:none!important;}
+/* 抽選・結果 */
+.congrats { text-align:center; font-size:30px; font-weight:bold; margin:8px 0 4px;}
+.congrats.red { color:#e60012;}
+.congrats.teal { color:#0e9594;}
+.grade { text-align:center; font-size:52px; font-weight:bold; padding:26px 0;}
+.prize-desc { background:#e60012; color:#fff; border-radius:8px; padding:16px; font-size:16px; margin:14px 0;}
+.coupon-code { background:#e60012; color:#fff; text-align:center; font-size:34px; font-weight:bold; letter-spacing:2px; padding:16px; border-radius:8px;}
+.notes { font-size:13px; color:#333; line-height:1.7; margin-top:14px;}
+/* スクラッチ */
+.scratch-wrap { position:relative; width:100%; max-width:420px; margin:0 auto; aspect-ratio: 4 / 3; background:#fff; border-radius:8px; overflow:hidden;}
+.scratch-under { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;}
+.scratch-under.g { font-size:44px; font-weight:bold;}
+canvas#scratch { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:pointer;}
+.center { text-align:center;}
+a.small { font-size:14px; color:#0e9594;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- アンケート (1問ずつ) -->
+<div class="card" id="surveyCard">
+<div class="band band-yellow">アンケート</div>
+<div class="body">
+<p id="questionText" style="font-weight:bold;font-size:18px;margin:0 0 14px;"></p>
+<div id="options"></div>
+</div>
+<div class="foot">
+<button id="backBtn">戻る</button>
+<button id="nextBtn" class="next-yellow" disabled>次へ</button>
+</div>
+</div>
+
+<!-- 確認画面 -->
+<div class="card hidden" id="confirmCard">
+<div class="band band-yellow">アンケート確認画面</div>
+<div class="body" id="confirmBody"></div>
+<div class="foot">
+<button id="confirmBackBtn">戻る</button>
+<button id="confirmNextBtn" class="next-yellow">次へ</button>
+</div>
+</div>
+
+<!-- スクラッチ抽選 -->
+<div class="card hidden" id="scratchCard">
+<div class="band band-teal">抽選</div>
+<div class="body">
+<p class="center" style="font-weight:bold;">銀色の部分をこすってください</p>
+<div class="scratch-wrap">
+<div class="scratch-under">
+<div class="g" id="scratchGrade">？</div>
+<div id="scratchHint">結果はもう決まっています</div>
+</div>
+<canvas id="scratch" width="420" height="315"></canvas>
+</div>
+<p class="center"><a href="#" class="small" id="revealLink">すべてめくる（結果を表示）</a></p>
+</div>
+</div>
+
+<!-- 結果画面 -->
+<div class="card hidden" id="resultCard">
+<div class="band band-teal">抽選結果</div>
+<div class="body">
+<div class="congrats"><span class="red">おめでとう</span><span class="teal">ございます！</span></div>
+<div class="grade" id="resultGrade"></div>
+<div class="prize-desc" id="resultDesc"></div>
+<div class="band band-teal" style="border-radius:6px;">クーポンコード</div>
+<div style="height:8px"></div>
+<div class="coupon-code" id="resultCoupon"></div>
+<p class="center" style="font-weight:bold;">有効期限 <span id="resultExpires"></span> まで</p>
+<div class="notes">
+※お1人様お1つまでとなります。<br>
+※なくなり次第終了となります。<br>
+※イラスト、画像はイメージです。<br>
+※他キャンペーンと併用出来ない場合があります。<br>
+※クーポンコードをスクリーンショットで保存頂くと、後日スタッフに提示する際に便利です。
+</div>
+<div style="height:14px"></div>
+<div class="band band-teal" style="border-radius:6px;">アンケート結果</div>
+<div style="height:8px"></div>
+<div id="resultAnswers"></div>
+</div>
+</div>
+
+<!-- 終了画面 -->
+<div class="card hidden" id="endedCard">
+<div class="band band-teal">抽選は終了しました</div>
+<div class="body">
+<p>抽選は終了しました。ご参加ありがとうございました。</p>
+</div>
+</div>
+
+<p class="center" style="margin-top:18px;"><a class="small" href="/admin">管理者の方はこちら</a></p>
+</div>
+
+<script>
+const QUESTIONS = [
+{ id:'q1', question:'お使いの携帯会社は？', options:['SoftBank','au','docomo','Y!mobile','楽天モバイル','UQ mobile','ahamo','povo','LINEMO','その他']},
+{ id:'q2', question:'ご自身の携帯電話料金は？', options:['3,000円未満','3,000円～5,000円未満','5,000円～7,000円未満','7,000円～10,000円未満','10,000円以上']},
+{ id:'q3', question:'ご家族まとめての携帯電話料金は？', options:['5,000円未満','5,000円～10,000円未満','10,000円～15,000円未満','15,000円～20,000円未満','20,000円以上']},
+];
+const answers = {};
+let step = 0, drawResult = null, revealed = false;
+
+const $ = id => document.getElementById(id);
+function show(id) {
+for (const c of ['surveyCard','confirmCard','scratchCard','resultCard','endedCard']) $(c).classList.add('hidden');
+$(id).classList.remove('hidden');
+window.scrollTo(0,0);
+}
+function renderQuestion() {
+const q = QUESTIONS[step];
+$('questionText').textContent = q.question;
+$('options').innerHTML = '';
+for (const opt of q.options) {
+const b = document.createElement('button');
+b.className = 'opt' + (answers[q.id] === opt? ' selected': '');
+b.innerHTML = '<input type="radio" ' + (answers[q.id] === opt? 'checked': '') + '> ' + opt;
+b.onclick = () => {
+answers[q.id] = opt;
+renderQuestion();
+setTimeout(() => $('nextBtn').click(), 250); // 選んだら自動で次へ
+};
+$('options').appendChild(b);
+}
+$('backBtn').style.visibility = step === 0? 'hidden': 'visible';
+$('nextBtn').disabled =!answers[q.id];
+}
+$('nextBtn').onclick = () => {
+if (!answers[QUESTIONS[step].id]) return;
+if (step < QUESTIONS.length - 1) { step++; renderQuestion();}
+else {
+$('confirmBody').innerHTML = QUESTIONS.map(q =>
+'<p class="confirm-row"><span class="q"></span><br>' + answers[q.id] + '</p>').join('');
+show('confirmCard');
+}
+};
+$('backBtn').onclick = () => { if (step > 0) { step--; renderQuestion();}};
+$('confirmBackBtn').onclick = () => { step = QUESTIONS.length - 1; renderQuestion(); show('surveyCard');};
+$('confirmNextBtn').onclick = async () => {
+$('confirmNextBtn').disabled = true;
+try {
+const r = await fetch('/api/draw', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ answers})});
+const data = await r.json();
+if (!data.ok) { alert('エラーが発生しました。もう一度お試しください。'); $('confirmNextBtn').disabled = false; return;}
+if (data.ended) { show('endedCard'); return;}
+drawResult = data;
+setupScratch();
+show('scratchCard');
+} catch { alert('通信エラーが発生しました。'); $('confirmNextBtn').disabled = false;}
+};
+
+/* スクラッチ */
+function setupScratch() {
+revealed = false;
+$('scratchGrade').textContent = drawResult.grade;
+const cv = $('scratch'), ctx = cv.getContext('2d');
+ctx.globalCompositeOperation = 'source-over';
+ctx.fillStyle = '#c0c0c0';
+ctx.fillRect(0, 0, cv.width, cv.height);
+ctx.fillStyle = '#888';
+ctx.font = 'bold 44px sans-serif';
+ctx.textAlign = 'center';
+ctx.fillText('SCRATCH', cv.width/2, cv.height/2 + 14);
+let drawing = false, lastCheck = 0;
+function pos(e) {
+const r = cv.getBoundingClientRect();
+const x = (e.touches? e.touches[0].clientX: e.clientX) - r.left;
+const y = (e.touches? e.touches[0].clientY: e.clientY) - r.top;
+return [x * cv.width / r.width, y * cv.height / r.height];
+}
+function scratchAt(e) {
+const [x, y] = pos(e);
+ctx.globalCompositeOperation = 'destination-out';
+ctx.beginPath(); ctx.arc(x, y, 26, 0, Math.PI * 2); ctx.fill();
+const now = Date.now();
+if (now - lastCheck > 250) { lastCheck = now; checkCleared();}
+}
+function checkCleared() {
+if (revealed) return;
+const img = ctx.getImageData(0, 0, cv.width, cv.height).data;
+let clear = 0, total = 0;
+for (let i = 3; i < img.length; i += 4 * 97) { total++; if (img[i] === 0) clear++;}
+if (total && clear / total >= 0.45) reveal();
+}
+cv.onpointerdown = e => { drawing = true; scratchAt(e);};
+cv.onpointermove = e => { if (drawing) scratchAt(e);};
+window.onpointerup = () => { drawing = false; checkCleared();};
+cv.ontouchmove = e => { e.preventDefault(); if (drawing) scratchAt(e);};
+}
+function reveal() {
+if (revealed ||!drawResult) return;
+revealed = true;
+$('resultGrade').textContent = drawResult.grade;
+$('resultDesc').textContent = drawResult.description;
+$('resultCoupon').textContent = drawResult.couponCode;
+const d = new Date(drawResult.expiresAt);
+$('resultExpires').textContent = d.getFullYear() + '年' + (d.getMonth()+1) + '月' + d.getDate() + '日';
+$('resultAnswers').innerHTML = QUESTIONS.map(q =>
+'<p class="confirm-row"><span class="q"></span><br>' + answers[q.id] + '</p>').join('');
+show('resultCard');
+}
+$('revealLink').onclick = e => { e.preventDefault(); reveal();};
+
+fetch('/api/status').then(r => r.json()).then(s => { if (s.ended) show('endedCard');}).catch(() => {});
+renderQuestion();
+</script>
+</body>
+</html>
