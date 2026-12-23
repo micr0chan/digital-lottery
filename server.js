@@ -140,7 +140,8 @@ const server = http.createServer(async (req, res) => {
       const key = store.pool.pop();
       const prize = prizeByKey[key];
       const now = new Date();
-      const expires = new Date('2026-12-20T23:59:59+09:00'); // 有効期限は2026年12月20日まで（固定）
+      const jst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+      const expires = new Date(Date.UTC(jst.getUTCFullYear(), jst.getUTCMonth(), jst.getUTCDate(), 14, 59, 59)); // 有効期限は抽選した当日の23:59(JST)まで
       const record = {
         at: now.toISOString(),
         key, grade: prize.grade,
